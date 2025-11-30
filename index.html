@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kuis Benar / Salah - Simple</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;--success:#10b981;--danger:#ef4444}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;background:linear-gradient(180deg,#071024 0%, #0b1220 100%);color:#e6eef6;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+    .card{width:100%;max-width:760px;background:linear-gradient(180deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));border-radius:12px;padding:22px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    h1{font-size:20px;margin:0}
+    .meta{color:var(--muted);font-size:13px}
+    .progress{height:10px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden;margin:12px 0}
+    .bar{height:100%;background:linear-gradient(90deg,var(--accent),#7c3aed);width:0%}
+    .question{padding:18px;border-radius:10px;background:rgba(255,255,255,0.02);margin-bottom:12px;font-size:18px}
+    .controls{display:flex;gap:10px}
+    button{flex:1;padding:12px;border-radius:10px;border:0;font-weight:600;cursor:pointer}
+    .true{background:linear-gradient(180deg,#0e9488,#059669);color:white}
+    .false{background:linear-gradient(180deg,#ef4444,#dc2626);color:white}
+    .muted{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.04)}
+    .footer{display:flex;align-items:center;justify-content:space-between;margin-top:14px;color:var(--muted);font-size:14px}
+    .timer{font-weight:700}
+    .result{text-align:center;padding:28px}
+    .big{font-size:40px;margin:6px 0}
+    .small{color:var(--muted)}
+    .restart{margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.04);cursor:pointer}
+    @media (max-width:520px){.controls{flex-direction:column}button{padding:14px}}
+  </style>
+</head>
+<body>
+  <main class="card" role="main">
+    <header>
+      <div>
+        <h1>Kuis Benar / Salah</h1>
+        <div class="meta">Latihan cepat — pilih Benar atau Salah</div>
+      </div>
+      <div class="meta">Skor: <span id="score">0</span>/<span id="total">0</span></div>
+    </header>
+
+    <div class="progress" aria-hidden="true"><div class="bar" id="progressBar"></div></div>
+
+    <section id="quizArea">
+      <div class="question" id="questionText">...memuat soal...</div>
+
+      <div class="controls">
+        <button class="true" id="btnTrue">Benar</button>
+        <button class="false" id="btnFalse">Salah</button>
+      </div>
+
+      <div class="footer">
+        <div class="meta">Soal <span id="current">0</span>/<span id="count">0</span></div>
+        <div class="timer">Waktu: <span id="timer">15</span>s</div>
+      </div>
+    </section>
+
+    <section id="resultArea" hidden>
+      <div class="result">
+        <div class="small">Hasilmu</div>
+        <div class="big" id="finalScore">0 / 0</div>
+        <div class="small" id="feedback">—</div>
+        <button class="restart" id="restartBtn">Main lagi</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // --- Soal (ubah di sini jika mau) ---
+    const questions = [
+      {q: 'Bumi mengelilingi Matahari dalam satu tahun.', a: true},
+      {q: 'Air mendidih pada 50°C pada tekanan udara normal.', a: false},
+      {q: 'Manusia memiliki 206 tulang dewasa.', a: true},
+      {q: 'JavaScript adalah bahasa pemrograman untuk membuat tampilan website interaktif.', a: true},
+      {q: 'Gunung Everest berada di benua Afrika.', a: false},
+      {q: 'Fotosintesis terjadi di kloroplas tumbuhan.', a: true},
+      {q: 'Singa hidup secara alami di benua Amerika Selatan.', a: false},
+      {q: 'Kecepatan cahaya lebih cepat dari suara.', a: true},
+      {q: 'HTML adalah bahasa pemrograman yang sama dengan Python.', a: false},
+      {q: 'Suhu 0°C setara dengan 32°F.', a: true}
+    ];
+    // -----------------------------------
+
+    // State
+    let index = 0; let score = 0; const perQuestionTime = 15; let timeLeft = perQuestionTime; let timerId = null;
+
+    // Elements
+    const qText = document.getElementById('questionText');
+    const btnTrue = document.getElementById('btnTrue');
+    const btnFalse = document.getElementById('btnFalse');
+    const scoreEl = document.getElementById('score');
+    const totalEl = document.getElementById('total');
+    const currentEl = document.getElementById('current');
+    const countEl = document.getElementById('count');
+    const timerEl = document.getElementById('timer');
+    const resultArea = document.getElementById('resultArea');
+    const quizArea = document.getElementById('quizArea');
+    const finalScore = document.getElementById('finalScore');
+    const feedback = document.getElementById('feedback');
+    const restartBtn = document.getElementById('restartBtn');
+    const progressBar = document.getElementById('progressBar');
+
+    // Init
+    function init(){
+      index = 0; score = 0; timeLeft = perQuestionTime;
+      scoreEl.textContent = score; totalEl.textContent = questions.length;
+      countEl.textContent = questions.length; currentEl.textContent = index+1;
+      resultArea.hidden = true; quizArea.hidden = false;
+      shuffle(questions);
+      renderQuestion();
+    }
+
+    function shuffle(arr){
+      for(let i=arr.length-1;i>0;i--){
+        const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]];
+      }
+    }
+
+    function renderQuestion(){
+      if(index >= questions.length){ showResult(); return; }
+      const item = questions[index];
+      qText.textContent = item.q;
+      currentEl.textContent = index+1;
+      updateProgress();
+      resetTimer();
+    }
+
+    function handleAnswer(choice){
+      disableButtons(true);
+      const correct = questions[index].a === choice;
+      if(correct){ score++; scoreEl.textContent = score; showTempFeedback(true); }
+      else{ showTempFeedback(false); }
+      clearInterval(timerId);
+      setTimeout(()=>{ index++; disableButtons(false); renderQuestion(); }, 700);
+    }
+
+    function showTempFeedback(ok){
+      const orig = qText.style.boxShadow;
+      qText.style.transition = 'box-shadow 200ms';
+      qText.style.boxShadow = ok ? '0 6px 20px rgba(16,185,129,0.18)' : '0 6px 20px rgba(239,68,68,0.18)';
+      setTimeout(()=>{ qText.style.boxShadow = orig; }, 650);
+    }
+
+    function disableButtons(val){ btnTrue.disabled = val; btnFalse.disabled = val; btnTrue.style.opacity = val?0.6:1; btnFalse.style.opacity = val?0.6:1; }
+
+    function resetTimer(){
+      timeLeft = perQuestionTime; timerEl.textContent = timeLeft;
+      clearInterval(timerId);
+      timerId = setInterval(()=>{
+        timeLeft--; timerEl.textContent = timeLeft;
+        if(timeLeft<=0){ clearInterval(timerId); handleTimeout(); }
+      },1000);
+    }
+
+    function handleTimeout(){
+      // treat timeout as wrong answer
+      disableButtons(true);
+      qText.style.boxShadow = '0 6px 20px rgba(239,68,68,0.18)';
+      setTimeout(()=>{ index++; disableButtons(false); renderQuestion(); }, 700);
+    }
+
+    function updateProgress(){
+      const pct = Math.round((index / questions.length) * 100);
+      progressBar.style.width = pct + '%';
+    }
+
+    function showResult(){
+      quizArea.hidden = true; resultArea.hidden = false;
+      finalScore.textContent = score + ' / ' + questions.length;
+      let msg = '';
+      const pct = Math.round((score / questions.length) * 100);
+      if(pct === 100) msg = 'Perfect! Mantap!';
+      else if(pct >= 80) msg = 'Bagus! Lanjutkan.';
+      else if(pct >= 50) msg = 'Lumayan, coba lagi untuk naikkan nilai.';
+      else msg = 'Jangan menyerah — latihan terus ya.';
+      feedback.textContent = msg;
+      progressBar.style.width = '100%';
+    }
+
+    // Events
+    btnTrue.addEventListener('click', ()=>handleAnswer(true));
+    btnFalse.addEventListener('click', ()=>handleAnswer(false));
+    restartBtn.addEventListener('click', init);
+
+    // start
+    init();
+
+    // Accessibility: keyboard support T for True, F for False
+    window.addEventListener('keydown', (e)=>{
+      if(resultArea.hidden){
+        if(e.key.toLowerCase()==='t') btnTrue.click();
+        if(e.key.toLowerCase()==='f') btnFalse.click();
+      } else {
+        if(e.key==='Enter') restartBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>
